@@ -1,0 +1,11 @@
+version: '3'
+services:
+  azurite:
+    container_name: azurite
+    image: mcr.microsoft.com/azure-storage/azurite
+    ports:
+      - 10001:10001
+      - 10002:10002
+      - 10003:10003
+    environment:
+      - AZURITE_ACCOUNTS="dev:key1"

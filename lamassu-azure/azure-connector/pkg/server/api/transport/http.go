@@ -1,0 +1,264 @@
+package transport
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/gorilla/mux"
+
+	"github.com/go-kit/kit/log"
+	"github.com/go-kit/kit/tracing/opentracing"
+	"github.com/go-kit/kit/transport"
+	httptransport "github.com/go-kit/kit/transport/http"
+	"github.com/lamassuiot/azure-connector/pkg/server/api/endpoint"
+	"github.com/lamassuiot/azure-connector/pkg/server/api/errors"
+	lamassuErrors "github.com/lamassuiot/azure-connector/pkg/server/api/errors"
+	"github.com/lamassuiot/azure-connector/pkg/server/api/service"
+
+	stdopentracing "github.com/opentracing/opentracing-go"
+)
+
+type errorer interface {
+	error() error
+}
+
+func ErrMissingDeviceID() error {
+	return &lamassuErrors.GenericError{
+		Message:    "Device ID not specified",
+		StatusCode: 400,
+	}
+}
+
+func MakeHTTPHandler(s service.AzureService, logger log.Logger, otTracer stdopentracing.Tracer) http.Handler {
+	r := mux.NewRouter()
+	e := endpoint.MakeServerEndpoints(s, otTracer)
+	options := []httptransport.ServerOption{
+		httptransport.ServerErrorHandler(transport.NewLogErrorHandler(logger)),
+		httptransport.ServerErrorEncoder(encodeError),
+	}
+
+	r.Methods("GET").Path("/health").Handler(httptransport.NewServer(
+		e.HealthEndpoint,
+		decodeEmptyRequest,
+		encodeResponse,
+		append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "Health", logger)))...,
+	))
+
+	r.Methods("POST").Path("/create-ca").Handler(httptransport.NewServer(
+		e.CreateCaEndpoint,
+		decodeCreateCaRequest,
+		encodeResponse,
+		append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "CreateCA", logger)))...,
+	))
+
+	r.Methods("POST").Path("/revoke-ca").Handler(httptransport.NewServer(
+		e.RevokeCaEndpoint,
+		decodeRevokeCaRequest,
+		encodeResponse,
+		append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "RevokeCA", logger)))...,
+	))
+
+	r.Methods("POST").Path("/revoke-cert").Handler(httptransport.NewServer(
+		e.RevokeCertificateEndpoint,
+		decodeRevokeCertificateRequest,
+		encodeResponse,
+		append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "RevokeCertificate", logger)))...,
+	))
+
+	r.Methods("GET").Path("/device").Handler(httptransport.NewServer(
+		e.GetDeviceEndpoint,
+		decodeGetDeviceRequest,
+		encodeResponse,
+		append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "RevokeCertificate", logger)))...,
+	))
+
+	// r.Methods("GET").Path("/config").Handler(httptransport.NewServer(
+	// 	e.GetConfigurationEndpoint,
+	// 	decodeEmptyRequest,
+	// 	enocdeGetConnectorsResponse,
+	// 	append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "Config", logger)))...,
+	// ))
+
+	// r.Methods("GET").Path("/things/{deviceId}/config").Handler(httptransport.NewServer(
+	// 	e.GetThingsConfigurationEndpoint,
+	// 	decodeGetThingConfigRequest,
+	// 	enocdeGetThingConnectorsResponse,
+	// 	append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "GetThingsConfig", logger)))...,
+	// ))
+
+	// r.Methods("PUT").Path("/ca/status").Handler(httptransport.NewServer(
+	// 	e.DispatchUpdateCAStatusEndpoint,
+	// 	decodeUpdateCaStatusRequest,
+	// 	encodeResponse,
+	// 	append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "UpdateCAStatus", logger)))...,
+	// ))
+
+	// r.Methods("PUT").Path("/cert/status").Handler(httptransport.NewServer(
+	// 	e.DispatchUpdateCertStatusEndpoint,
+	// 	decodeUpdateCertStatusRequest,
+	// 	encodeResponse,
+	// 	append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "UpdateCertStatus", logger)))...,
+	// ))
+	// r.Methods("POST").Path("/attach-policy").Handler(httptransport.NewServer(
+	// 	e.DispatchAttachIoTCorePolicyEndpoint,
+	// 	decodeAttachPolicyRequest,
+	// 	encodeResponse,
+	// 	append(options, httptransport.ServerBefore(opentracing.HTTPToContext(otTracer, "AttachPolicy", logger)))...,
+	// ))
+
+	return r
+}
+
+func decodeEmptyRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+	var req endpoint.EmptyRequest
+	return req, nil
+}
+
+func decodeCreateCaRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+	var createCaRequest endpoint.CreateCaRequest
+	json.NewDecoder(r.Body).Decode(&createCaRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	return createCaRequest, nil
+}
+
+func decodeRevokeCaRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+	var revokeCaRequest endpoint.RevokeCaRequest
+	json.NewDecoder(r.Body).Decode(&revokeCaRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	return revokeCaRequest, nil
+}
+
+func decodeRevokeCertificateRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+	var revokeCertificateRequest endpoint.RevokeCertificateRequest
+	json.NewDecoder(r.Body).Decode(&revokeCertificateRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	return revokeCertificateRequest, nil
+}
+
+func decodeGetDeviceRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+	var getDeviceRequest endpoint.GetDeviceRequest
+	json.NewDecoder(r.Body).Decode(&getDeviceRequest)
+	if err != nil {
+		return nil, err
+	}
+
+	return getDeviceRequest, nil
+}
+
+// func decodeGetThingConfigRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+// 	vars := mux.Vars(r)
+// 	deviceId, ok := vars["deviceId"]
+// 	if !ok {
+// 		return nil, ErrMissingDeviceID()
+// 	}
+// 	var requestInput endpoint.GetThingConfigurationRequest
+// 	requestInput.DeviceID = deviceId
+
+// 	return requestInput, nil
+// }
+// func decodeUpdateCaStatusRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+// 	var deleteCaRequest endpoint.DispatchUpdateCaStatusRequest
+// 	json.NewDecoder(r.Body).Decode(&deleteCaRequest)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	return deleteCaRequest, nil
+// }
+// func decodeUpdateCertStatusRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+
+// 	var updateCertStatusRequest endpoint.DispatchUpdateCertStatusRequest
+// 	json.NewDecoder(r.Body).Decode(&updateCertStatusRequest)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	return updateCertStatusRequest, nil
+// }
+// func decodeAttachPolicyRequest(ctx context.Context, r *http.Request) (request interface{}, err error) {
+// 	var bindCAAwsPolicyRequest endpoint.DispatchAttachIoTCorePolicyRequest
+// 	json.NewDecoder(r.Body).Decode(&bindCAAwsPolicyRequest)
+// 	if err != nil {
+// 		return nil, err
+// 	}
+
+// 	return bindCAAwsPolicyRequest, nil
+// }
+
+// func enocdeGetConnectorsResponse(ctx context.Context, w http.ResponseWriter, response interface{}) error {
+// 	if e, ok := response.(errorer); ok && e.error() != nil {
+// 		encodeError(ctx, e.error(), w)
+
+// 		return nil
+// 	}
+// 	getConfigResponse := response.(endpoint.GetConfigurationResponse)
+// 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+// 	return json.NewEncoder(w).Encode(getConfigResponse.Config)
+// }
+
+// func enocdeGetThingConnectorsResponse(ctx context.Context, w http.ResponseWriter, response interface{}) error {
+// 	if e, ok := response.(errorer); ok && e.error() != nil {
+// 		encodeError(ctx, e.error(), w)
+
+// 		return nil
+// 	}
+// 	getConfigResponse := response.(endpoint.GetThingConfigurationResponse)
+// 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+// 	return json.NewEncoder(w).Encode(getConfigResponse.ThingConfig)
+// }
+
+func encodeResponse(ctx context.Context, w http.ResponseWriter, response interface{}) error {
+	if e, ok := response.(errorer); ok && e.error() != nil {
+		encodeError(ctx, e.error(), w)
+
+		return nil
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	return json.NewEncoder(w).Encode(response)
+}
+
+func encodeError(ctx context.Context, err error, w http.ResponseWriter) {
+	if err == nil {
+		panic("encodeError with nil error")
+	}
+	// http.Error(w, err.Error(), codeFrom(err))
+	w.WriteHeader(codeFrom(err))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+
+	json.NewEncoder(w).Encode(errorWrapper{Error: err.Error()})
+
+}
+
+type errorWrapper struct {
+	Error string `json:"error"`
+}
+
+func codeFrom(err error) int {
+	switch e := err.(type) {
+	case *errors.ValidationError:
+		return http.StatusBadRequest
+	case *errors.DuplicateResourceError:
+		return http.StatusConflict
+	case *errors.ResourceNotFoundError:
+		return http.StatusNotFound
+	case *errors.GenericError:
+		return e.StatusCode
+	default:
+		return http.StatusInternalServerError
+	}
+}

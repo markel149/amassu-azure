@@ -1,0 +1,6 @@
+{
+  "recommendations": [
+    "ms-azuretools.vscode-azurefunctions",
+    "vsciot-vscode.azure-iot-tools"
+  ]
+}

@@ -1,0 +1,18 @@
+version: '3.1'
+services:
+  
+  azure-connector:
+    container_name: azure-connector
+    build: ./
+    volumes:
+      - /home/ikerlan/lamassu-compose-v2/tls-certificates/upstream/ca.crt:/certs/ca.crt
+      - /home/ikerlan/lamassu-compose-v2/tls-certificates/upstream/tls.crt:/certs/tls.crt
+      - /home/ikerlan/lamassu-compose-v2/tls-certificates/upstream/tls.key:/certs/tls.key
+    ports:
+      - ${CONNECTOR_PORT}:${CONNECTOR_PORT}
+    environment:
+      CONNECTOR_PORT: ${CONNECTOR_PORT}
+      CONNECTOR_TYPE: ${CONNECTOR_TYPE}
+      CONNECTOR_NAME: ${CONNECTOR_NAME}
+      CONNECTOR_PROTOCOL: ${CONNECTOR_PROTOCOL}
+

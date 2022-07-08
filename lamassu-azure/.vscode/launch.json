@@ -1,0 +1,52 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AzureConnector",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "envFile": "${workspaceFolder}/azure-connector/.env",
+      "program": "${workspaceFolder}/azure-connector/cmd/main.go",
+      "env": {},
+      "args": []
+    },
+    {
+      "name": "go_client",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "envFile": "${workspaceFolder}/go_client/.env",
+      "program": "${workspaceFolder}/go_client/main.go",
+      "env": {},
+      "args": []
+    },
+    {
+      "name": "publisher",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "envFile": "${workspaceFolder}/queue_storage_client/publisher/.env",
+      "program": "${workspaceFolder}/queue_storage_client/publisher/main.go",
+      "env": {},
+      "args": []
+    },
+    {
+      "name": "consumer",
+      "type": "go",
+      "request": "launch",
+      "mode": "debug",
+      "envFile": "${workspaceFolder}/queue_storage_client/consumer/.env",
+      "program": "${workspaceFolder}/queue_storage_client/consumer/main.go",
+      "env": {},
+      "args": []
+    },
+    {
+      "name": "Attach to Node Functions",
+      "type": "node",
+      "request": "attach",
+      "port": 9229,
+      "preLaunchTask": "func: host start"
+    }
+  ]
+}

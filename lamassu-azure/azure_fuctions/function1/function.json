@@ -1,0 +1,11 @@
+{
+  "bindings": [
+    {
+      "name":"event",
+      "type": "queueTrigger",
+      "direction": "in",
+      "queueName": "lamassu-command",
+      "connection": "lamassustoreacc_STORAGE"
+    }
+  ]
+}
